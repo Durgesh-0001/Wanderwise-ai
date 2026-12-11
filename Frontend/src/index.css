@@ -1,111 +1,329 @@
+@import "tailwindcss";
+
+/* ─── Custom Design Tokens ──────────────────────────────────────────────────── */
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  /* Brand palette */
+  --brand-50:  #f0f4ff;
+  --brand-100: #e0e9ff;
+  --brand-200: #c7d7fe;
+  --brand-400: #818cf8;
+  --brand-500: #6366f1;
+  --brand-600: #4f46e5;
+  --brand-700: #4338ca;
+  --brand-900: #1e1b4b;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --accent-teal: #2dd4bf;
+  --accent-amber: #fbbf24;
+  --accent-rose:  #fb7185;
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  /* Neutral scale */
+  --surface-0: #ffffff;
+  --surface-1: #f8faff;
+  --surface-2: #f1f4fd;
+  --neutral-200: #e5e7eb;
+  --neutral-400: #9ca3af;
+  --neutral-600: #4b5563;
+  --neutral-900: #111827;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
+/* ─── Base Reset ─────────────────────────────────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--surface-0);
+  color: var(--neutral-900);
+  line-height: 1.6;
+  min-height: 100dvh;
 }
 
 #root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
+  width: 100%;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+/* ─── Typography ─────────────────────────────────────────────────────────────── */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  line-height: 1.15;
+  color: var(--neutral-900);
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
+/* ─── Custom Scrollbar ───────────────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9ca3af;
+}
+
+/* ─── Animation Keyframes ────────────────────────────────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0);    }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes shimmer {
+  from { background-position: -200% center; }
+  to   { background-position: 200% center;  }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0px);  }
+  50%       { transform: translateY(-8px); }
+}
+
+@keyframes pulse-ring {
+  0%   { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4); }
+  70%  { box-shadow: 0 0 0 12px rgba(99, 102, 241, 0);  }
+  100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0);     }
+}
+
+@keyframes slideInRight {
+  from { transform: translateX(100%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+/* ─── Utility Classes ────────────────────────────────────────────────────────── */
+.animate-fade-up   { animation: fadeUp 0.6s ease forwards; }
+.animate-fade-in   { animation: fadeIn 0.4s ease forwards; }
+.animate-float     { animation: float 4s ease-in-out infinite; }
+.animate-slide-in-right { animation: slideInRight 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+.gradient-brand {
+  background: linear-gradient(135deg, var(--brand-500) 0%, #8b5cf6 50%, var(--accent-teal) 100%);
+}
+
+.gradient-text {
+  background: linear-gradient(135deg, var(--brand-500), #8b5cf6, var(--accent-teal));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.glass {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.card-hover {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.card-hover:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 20px 40px rgba(99, 102, 241, 0.15);
+}
+
+/* ─── Toast Notifications ─────────────────────────────────────────────────── */
+@keyframes slideInLeft {
+  from { transform: translateX(-100%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+@keyframes shrinkWidth {
+  from { width: 100%; }
+  to   { width: 0%; }
+}
+
+.animate-slide-in-left {
+  animation: slideInLeft 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-shrink {
+  animation-name: shrinkWidth;
+  animation-fill-mode: forwards;
+  animation-timing-function: linear;
+}
+
+/* ─── Global Form & Input Layout Overrides ────────────────────────────────── */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"] {
+  display: block !important;
+  width: 100% !important;
+  padding-top: 0.875rem !important;
+  padding-bottom: 0.875rem !important;
+  padding-left: 1rem !important;
+  padding-right: 1rem !important;
+  border-radius: 0.75rem !important;
+  font-size: 0.875rem !important;
+  line-height: 1.25rem !important;
+  height: auto !important;
+}
+
+/* Ensure inputs inside relative containers with icons have enough left indentation */
+.relative > input[type="text"],
+.relative > input[type="email"],
+.relative > input[type="password"],
+.relative > input[type="number"] {
+  padding-left: 2.75rem !important;
+}
+
+/* Give form labels proper space above inputs */
+label {
+  display: block !important;
+  margin-top: 0.5rem !important;
+  margin-bottom: 0.625rem !important;
+  font-weight: 600 !important;
+  font-size: 0.75rem !important;
+  letter-spacing: 0.05em !important;
+  color: var(--neutral-600) !important;
+}
+
+/* Ensure layout containers have decent padding and gaps */
+form {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 1.5rem !important;
+}
+
+/* Give separate card components vertical spacing */
+.space-y-5 > * + *,
+.space-y-4 > * + * {
+  margin-top: 1.5rem !important;
+}
+
+/* Spacing and heights for buttons */
+button[type="submit"],
+.btn-primary {
+  padding-top: 0.875rem !important;
+  padding-bottom: 0.875rem !important;
+  border-radius: 0.75rem !important;
+  font-weight: 700 !important;
+  font-size: 0.875rem !important;
+  min-height: 3rem !important;
+}
+
+/* Ensure specific landing page CTA buttons are styled as inline-flex */
+#hero-cta-primary,
+#hero-cta-secondary {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  text-decoration: none !important;
+}
+
+/* Ensure sidebar navigation links display on separate lines at full width */
+aside a,
+#sidebar-wrapper a,
+.space-y-1\.5 > a,
+[id^="sidebar-"] {
+  display: flex !important;
+  width: 100% !important;
+}
+
+/* Feature navigation tags styling (Hotels, Activities, etc.) */
+#feature-tags > button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0.5rem !important;
+  padding: 0.625rem 1.25rem !important;
+  border-radius: 99px !important;
+  font-size: 0.8125rem !important;
+  font-weight: 600 !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  cursor: pointer !important;
+  border: 1px solid rgba(99, 102, 241, 0.15) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02) !important;
+}
+
+#feature-tags > button:hover {
+  background-color: var(--brand-100) !important;
+  color: var(--brand-600) !important;
+  transform: translateY(-1.5px) !important;
+  box-shadow: 0 4px 8px rgba(99, 102, 241, 0.12) !important;
+}
+
+#feature-tags > button:active {
+  transform: translateY(0px) !important;
+}
+
+/* Force vertical spacing and borders between day blocks */
+div[id^="day-block-"] {
+  margin-bottom: 5rem !important;
+  padding-bottom: 2.5rem !important;
+  border-bottom: 1px solid rgba(229, 231, 235, 0.7) !important;
+}
+
+div[id^="day-block-"]:last-child {
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+  border-bottom: none !important;
+}
+
+/* ─── Global Padding & Text Clipping Fixes ────────────────────────────────── */
+button, a, span {
+  box-sizing: border-box !important;
+}
+
+/* Prevent text wrapping inside buttons, links, and badges */
+a.rounded-xl, button.rounded-xl,
+a.rounded-2xl, button.rounded-2xl,
+a.rounded-full, button.rounded-full,
+span.rounded-full {
+  white-space: nowrap !important;
+}
+
+/* Force safe horizontal padding on custom buttons and links to prevent text clipping */
+a[class*="rounded-xl"], button[class*="rounded-xl"],
+a[class*="rounded-2xl"], button[class*="rounded-2xl"],
+a[class*="rounded-full"], button[class*="rounded-full"] {
+  padding-left: 1.5rem !important; /* 24px left padding */
+  padding-right: 1.5rem !important; /* 24px right padding */
+}
+
+/* Force safe padding on pill badges to prevent emojis/letters from touching borders */
+span.rounded-full[class*="px-"] {
+  padding-left: 1.15rem !important; /* 18px left padding */
+  padding-right: 1.15rem !important; /* 18px right padding */
+}
+
+span.rounded-full.text-\[10px\][class*="px-"],
+span.rounded-full.text-xs[class*="px-"] {
+  padding-left: 0.625rem !important; /* 10px padding */
+  padding-right: 0.625rem !important;
+}
+
+/* Custom Sidebar Layout Override */
+.main-content-layout {
+  margin-left: 0 !important;
+}
+
+@media (min-width: 768px) {
+  .main-content-layout {
+    margin-left: 256px !important;
   }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
 }
