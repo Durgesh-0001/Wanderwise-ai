@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -50,8 +50,23 @@ export default function Header({ onToggleSidebar }) {
   }, []);
 
   useEffect(() => {
-    fetchNotifications();
-  }, [fetchNotifications]);
+    let ignore = false;
+    axios
+      .get("/api/v1/notifications")
+      .then((res) => {
+        if (ignore) return;
+        const list = res.data?.data || [];
+        // Sort newest first
+        list.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+        setNotifications(list);
+      })
+      .catch((err) => {
+        console.error("Failed to load notifications", err);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   const handleMarkAsRead = async (id) => {
     try {

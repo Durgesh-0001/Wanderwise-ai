@@ -1,10 +1,9 @@
-import React, { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import axios from "axios";
 import { fetchTripById, updateTripStatus, deleteTrip } from "../store/slices/tripSlice";
 import { fetchItinerary, resolveActivityImage } from "../store/slices/itinerarySlice";
-import { setActiveSuggestion } from "../store/slices/suggestionSlice";
 import TripChatbot from "../components/TripChatbot";
 import ActivityChecklist from "../components/ActivityChecklist";
 import ChecklistModal from "../components/ChecklistModal";
@@ -570,7 +569,7 @@ export default function TripDetails() {
   const [routeSelectionLoading, setRouteSelectionLoading] = useState(false);
   const [expenseSummary, setExpenseSummary] = useState(null);
   const [checklistOpen, setChecklistOpen] = useState(false);
-  const [hasNotifiedOverBudget, setHasNotifiedOverBudget] = useState(false);
+  const hasNotifiedOverBudgetRef = useRef(false);
 
   const loadExpenseSummary = useCallback(async () => {
     if (!tripId) return;
@@ -582,19 +581,6 @@ export default function TripDetails() {
     }
   }, [tripId]);
 
-  const loadPlannerSchedule = useCallback(async () => {
-    if (!tripId) return;
-    setPlannerLoading(true);
-    try {
-      const res = await axios.get(`/api/v1/trips/${tripId}/schedule`);
-      setPlannerSchedule(res.data?.data?.schedule || null);
-    } catch (err) {
-      console.error("Failed to load planner schedule", err);
-    } finally {
-      setPlannerLoading(false);
-    }
-  }, [tripId]);
-
   useEffect(() => {
     dispatch(fetchTripById(tripId));
     dispatch(fetchItinerary(tripId));
@@ -602,11 +588,33 @@ export default function TripDetails() {
   }, [tripId, dispatch]);
 
   useEffect(() => {
-    loadExpenseSummary();
+    if (!tripId) return;
+    let cancelled = false;
+
+    axios
+      .get(`/api/v1/trips/${tripId}/expenses/summary`)
+      .then((res) => {
+        if (!cancelled) setExpenseSummary(res.data?.data || null);
+      })
+      .catch((err) => {
+        console.error("Failed to load expense summary", err);
+      });
+
     if (trip?.status === "Started" || trip?.status === "Planned") {
-      loadPlannerSchedule();
+      axios
+        .get(`/api/v1/trips/${tripId}/schedule`)
+        .then((res) => {
+          if (!cancelled) setPlannerSchedule(res.data?.data?.schedule || null);
+        })
+        .catch((err) => {
+          console.error("Failed to load planner schedule", err);
+        });
     }
-  }, [loadExpenseSummary, loadPlannerSchedule, trip?.status]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tripId, trip?.status]);
 
   const handleUpdateStatus = async (newStatus) => {
     if (newStatus === "Started") {
@@ -673,17 +681,17 @@ export default function TripDetails() {
     "https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=1200&auto=format&fit=crop";
 
   useEffect(() => {
-    if (plannerSummary?.isOverBudget && !hasNotifiedOverBudget) {
+    if (plannerSummary?.isOverBudget && !hasNotifiedOverBudgetRef.current) {
       toast.error(`Warning: You have exceeded your trip budget! Remaining balance: ₹${plannerSummary.remainingBudget}`, {
         position: "top-center",
         autoClose: 5000,
         theme: "colored"
       });
-      setHasNotifiedOverBudget(true);
-    } else if (plannerSummary && !plannerSummary.isOverBudget && hasNotifiedOverBudget) {
-      setHasNotifiedOverBudget(false);
+      hasNotifiedOverBudgetRef.current = true;
+    } else if (plannerSummary && !plannerSummary.isOverBudget && hasNotifiedOverBudgetRef.current) {
+      hasNotifiedOverBudgetRef.current = false;
     }
-  }, [plannerSummary, hasNotifiedOverBudget]);
+  }, [plannerSummary]);
 
   const handleScrollToSection = (tag) => {
     let targetId = "";

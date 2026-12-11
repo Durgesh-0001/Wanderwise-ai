@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { forgotPassword, clearAuthErrors } from "../store/slices/authSlice";
@@ -6,22 +6,15 @@ import { forgotPassword, clearAuthErrors } from "../store/slices/authSlice";
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [formError, setFormError] = useState("");
-  const [sentSuccess, setSentSuccess] = useState(false);
 
   const dispatch = useDispatch();
   const { loading, error, successMessage } = useSelector((state) => state.auth);
+  const sentSuccess = Boolean(successMessage);
 
   // Clear errors when entering page
   useEffect(() => {
     dispatch(clearAuthErrors());
   }, [dispatch]);
-
-  // Handle successful request response
-  useEffect(() => {
-    if (successMessage) {
-      setSentSuccess(true);
-    }
-  }, [successMessage]);
 
   const handleSubmit = (e) => {
     e.preventDefault();

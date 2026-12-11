@@ -62,7 +62,7 @@ export const loadCurrentUser = createAsyncThunk(
     try {
       const res = await axios.get("/api/v1/auth/me");
       return res.data.user;
-    } catch (error) {
+    } catch {
       return rejectWithValue(null);
     }
   }
@@ -71,11 +71,11 @@ export const loadCurrentUser = createAsyncThunk(
 // Log out user
 export const logoutUser = createAsyncThunk(
   "auth/logoutUser",
-  async (_, { rejectWithValue }) => {
+  async () => {
     try {
       await axios.get("/api/v1/auth/logout");
       toast.success("Logged out successfully.");
-    } catch (error) {
+    } catch {
       console.error("Logout failed on server, clearing client state.");
       toast.success("Logged out successfully.");
     }
