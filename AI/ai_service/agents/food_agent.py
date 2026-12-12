@@ -7,6 +7,7 @@ Also calls `store_agent_log` to record its recommendation rationale.
 from ai_service.agents.base_agent import BaseAgent
 from ai_service.schemas.domain import WorkflowState, AgentResult
 from ai_service.mcp_server.client import mcp_client
+from ai_service.utils.context_helpers import compute_trip_days
 
 # Map foodPreference values to interest tags that find_places understands
 _PREFERENCE_TAG_MAP: dict[str, list[str]] = {
@@ -36,13 +37,7 @@ class FoodAgent(BaseAgent):
         interest_tags = _PREFERENCE_TAG_MAP.get(food_pref, [])
 
         # Compute total days
-        from datetime import datetime
-        try:
-            start_dt = datetime.strptime(trip.startDate.split("T")[0], "%Y-%m-%d")
-            end_dt = datetime.strptime(trip.endDate.split("T")[0], "%Y-%m-%d")
-            total_days = max((end_dt - start_dt).days + 1, 1)
-        except Exception:
-            total_days = 1
+        total_days, _ = compute_trip_days(trip.startDate, trip.endDate)
 
         # ── MCP Tool Call: find_places (cafes) ───────────────────────────
         places_result = await mcp_client.call_tool("find_places", {

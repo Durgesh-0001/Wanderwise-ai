@@ -1,3 +1,4 @@
+from datetime import timedelta
 from ai_service.workflows.base_workflow import BaseWorkflow
 from ai_service.agents.planner_agent import PlannerAgent
 from ai_service.agents.route_agent import RouteAgent
@@ -7,6 +8,7 @@ from ai_service.agents.budget_agent import BudgetAgent
 from ai_service.agents.critic_agent import CriticAgent
 from ai_service.agents.writer_agent import WriterAgent
 from ai_service.schemas.domain import WorkflowState
+from ai_service.utils.context_helpers import compute_trip_days
 
 class DetailedItineraryWorkflow(BaseWorkflow):
     def __init__(self):
@@ -70,6 +72,8 @@ class DetailedItineraryWorkflow(BaseWorkflow):
         route_details = state.context.get("route_result") or {}
         stay_details = state.context.get("stay_result") or {}
         food_details = state.context.get("food_result") or {}
+        budget_details = state.context.get("budget_result") or {}
+        critic_details = state.context.get("critic_result") or {}
         
         activities_by_day = route_details.get("activitiesByDay") or {}
         food_by_day = food_details.get("foodSuggestionsByDay") or {}
@@ -107,14 +111,10 @@ class DetailedItineraryWorkflow(BaseWorkflow):
             ]
         })
 
-        from datetime import datetime, timedelta
-        try:
-            start_date = datetime.strptime(state.tripDetails.startDate.split("T")[0], "%Y-%m-%d")
-            end_date = datetime.strptime(state.tripDetails.endDate.split("T")[0], "%Y-%m-%d")
-            total_days = max((end_date - start_date).days + 1, 1)
-        except Exception:
-            total_days = 1
-            start_date = datetime.now()
+        total_days, start_date = compute_trip_days(
+            state.tripDetails.startDate,
+            state.tripDetails.endDate,
+        )
 
         day_dates = [(start_date + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(total_days)]
         itinerary_days = []
@@ -184,5 +184,7 @@ class DetailedItineraryWorkflow(BaseWorkflow):
             "dayDates": day_dates,
             "itineraryDays": itinerary_days,
             "routeAlternatives": route_details.get("routeAlternatives", []),
+            "budgetBreakdown": budget_details.get("budgetBreakdown"),
+            "audit": critic_details,
         }
         return state

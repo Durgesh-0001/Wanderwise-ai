@@ -1,6 +1,9 @@
 import os
+from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
+
+_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 # Helper to automatically load config keys from Node.js backend environment if local .env is missing/incomplete
 def load_backend_env():
@@ -24,7 +27,7 @@ def load_backend_env():
 load_backend_env()
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=str(_ENV_FILE), extra="ignore")
 
     env: str = Field("development", validation_alias="ENV")
     api_key: str = Field("WW_SECRET_TOKEN_2026", validation_alias="API_KEY")
@@ -45,6 +48,7 @@ class Settings(BaseSettings):
     cloudinary_client_api: str = Field("", validation_alias="CLOUDINARY_CLIENT_API")
     cloudinary_client_secret: str = Field("", validation_alias="CLOUDINARY_CLIENT_SECRET")
     hf_api_key: str = Field("", validation_alias="HF_API_KEY")
+    pexels_api_key: str = Field("", validation_alias="PEXELS_API_KEY")
 
     # -----------------------------------------------------------------------
     # LLM — Groq

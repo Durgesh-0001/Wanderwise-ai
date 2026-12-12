@@ -29,19 +29,21 @@ class LLMService:
         prompt: str, 
         system_instruction: str | None = None, 
         retries: int = 3, 
-        timeout: float = 10.0, 
+        timeout: float = 30.0, 
         structured_json: bool = False,
         **kwargs
     ) -> str:
         provider_name = settings.llm_provider
         provider = self._get_provider(provider_name)
+        call_kwargs = dict(kwargs)
+        call_kwargs["structured_json"] = structured_json
         
         # Try selected provider with retries
         for attempt in range(retries):
             try:
                 # Support Timeout limits using asyncio
                 response = await asyncio.wait_for(
-                    provider.generate(prompt, system_instruction, **kwargs),
+                    provider.generate(prompt, system_instruction, **call_kwargs),
                     timeout=timeout
                 )
                 

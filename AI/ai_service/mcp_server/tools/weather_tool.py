@@ -44,7 +44,8 @@ async def _get_coordinates(location: str) -> tuple[float, float, str]:
     except Exception as e:
         logger.error(f"Geocoding failed for '{location}': {e}")
         
-    # Default fallback to Delhi
+    # Default fallback to Delhi coordinates when geocoding fails
+    logger.warning(f"Could not geocode '{location}'; using fallback coordinates for weather lookup.")
     return 28.6139, 77.2090, location
 
 async def _fetch_historical_temps(lat: float, lon: float) -> list[float]:

@@ -123,6 +123,49 @@ def _interest_score(place: dict, interests: list[str]) -> int:
     return sum(1 for interest in interests if interest.lower() in place_tags)
 
 
+def _build_destination_fallback_places(destination: str, category: str, count: int) -> list[dict]:
+    """Generate neutral destination-scoped fallback places when LLM lookup is unavailable."""
+    city = destination.strip() or "Destination"
+    templates = {
+        "attraction": [
+            (f"{city} Heritage Quarter", f"Old Town, {city}", False, 90, ["heritage", "culture"]),
+            (f"{city} Central Park", f"Central {city}", False, 60, ["park", "scenic"]),
+            (f"{city} City Museum", f"Museum District, {city}", True, 90, ["museum", "history"]),
+            (f"{city} Riverfront Promenade", f"Waterfront, {city}", False, 75, ["scenic", "walk"]),
+        ],
+        "indoor": [
+            (f"{city} City Museum", f"Museum District, {city}", True, 90, ["museum", "history"]),
+            (f"{city} Art Gallery", f"Arts Center, {city}", True, 90, ["art", "culture"]),
+            (f"{city} Cultural Center", f"Downtown {city}", True, 75, ["culture", "indoor"]),
+            (f"{city} Central Mall", f"Commercial Hub, {city}", True, 90, ["shopping", "food"]),
+        ],
+        "market": [
+            (f"{city} Central Bazaar", f"Old Market, {city}", False, 90, ["shopping", "local"]),
+            (f"{city} Artisan Market", f"Craft Lane, {city}", False, 75, ["handicrafts", "culture"]),
+            (f"{city} Night Market", f"City Square, {city}", False, 90, ["street food", "local"]),
+        ],
+        "cafe": [
+            (f"{city} Heritage Cafe", f"Central {city}", True, 45, ["cafe", "breakfast"]),
+            (f"{city} Spice Kitchen", f"Downtown {city}", True, 60, ["local", "lunch"]),
+            (f"{city} Courtyard Bistro", f"Old Quarter, {city}", True, 60, ["dinner", "casual"]),
+        ],
+    }
+    pool = templates.get(category, templates["attraction"])
+    results = []
+    for idx in range(min(count, len(pool))):
+        name, loc, is_indoor, duration, tags = pool[idx]
+        results.append({
+            "name": name,
+            "category": category,
+            "location": loc,
+            "entry_fee": 0.0,
+            "avg_duration_minutes": duration,
+            "tags": tags,
+            "is_indoor": is_indoor,
+        })
+    return results
+
+
 async def find_places(
     destination: str,
     category: str = "attraction",
@@ -191,9 +234,9 @@ Do NOT use 0.0 or placeholder values — provide the actual coordinates.
             cleaned_text = response_text.strip()
             if cleaned_text.startswith("```"):
                 lines = cleaned_text.splitlines()
-                if lines[0].startswith("```"):
+                if lines and lines[0].startswith("```"):
                     lines = lines[1:]
-                if lines[-1].startswith("```"):
+                if lines and lines[-1].startswith("```"):
                     lines = lines[:-1]
                 cleaned_text = "\n".join(lines).strip()
                 
@@ -248,8 +291,12 @@ Do NOT use 0.0 or placeholder values — provide the actual coordinates.
             raw_places = normalized
             logger.info(f"Successfully generated and normalized {len(raw_places)} custom places for '{destination}' using LLM.")
         except Exception as e:
-            logger.error(f"Failed to generate custom places from LLM: {str(e)}. Falling back to Delhi catalogue.")
-            raw_places = _PLACES_CATALOGUE.get(f"delhi:{cat_key}", [])
+            logger.error(f"Failed to generate custom places from LLM: {str(e)}. Using destination fallback.")
+            dest_lower = destination.lower().strip()
+            if "delhi" in dest_lower:
+                raw_places = _PLACES_CATALOGUE.get(f"delhi:{cat_key}", [])
+            else:
+                raw_places = _build_destination_fallback_places(destination, cat_key, count)
 
     # Sort by interest match score (descending), preserving original order on ties
     scored = sorted(raw_places, key=lambda p: _interest_score(p, interests), reverse=True)

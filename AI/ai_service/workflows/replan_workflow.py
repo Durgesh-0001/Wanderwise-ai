@@ -8,6 +8,7 @@ from ai_service.agents.critic_agent import CriticAgent
 from ai_service.agents.writer_agent import WriterAgent
 from ai_service.schemas.domain import WorkflowState
 from ai_service.services.llm_service import llm_service
+from ai_service.utils.context_helpers import compute_trip_days
 
 logger = logging.getLogger("workflow.replan")
 
@@ -34,7 +35,8 @@ class ReplanWorkflow(BaseWorkflow):
 
     async def stage_weather(self, state: WorkflowState) -> WorkflowState:
         if state.context.get("triggerType") == "Weather":
-            await self.weather_agent.run(state)
+            result = await self.weather_agent.run(state)
+            state.context["weather_result"] = result.details
         return state
 
     async def stage_planner(self, state: WorkflowState) -> WorkflowState:
@@ -108,14 +110,24 @@ class ReplanWorkflow(BaseWorkflow):
         except Exception as e:
             logger.error(f"Dynamic replanning failed: {e}. Falling back to default detour.")
             # Safety fallback values
-            first_outdoor = next((act for act in activities if act.get("dayNumber") == 1), None)
+            total_days, _ = compute_trip_days(state.tripDetails.startDate, state.tripDetails.endDate)
+            first_outdoor = next(
+                (act for act in activities if act.get("dayNumber") == 1 and not act.get("isIndoor", False)),
+                next((act for act in activities if act.get("dayNumber") == 1), None),
+            )
             before_act = [first_outdoor] if first_outdoor else []
             after_act = []
             suggested = []
             
             if first_outdoor:
-                after_act.append({**first_outdoor, "status": "Moved", "dayNumber": 2})
-                suggested.append({"action": "UPDATE", "activityId": first_outdoor.get("_id"), "data": {"status": "Moved", "dayNumber": 2}})
+                target_day = 2 if total_days > 1 else 1
+                new_status = "Moved" if total_days > 1 else "Skipped"
+                after_act.append({**first_outdoor, "status": new_status, "dayNumber": target_day})
+                suggested.append({
+                    "action": "UPDATE",
+                    "activityId": first_outdoor.get("_id"),
+                    "data": {"status": new_status, "dayNumber": target_day},
+                })
                 
             after_act.append({
                 "title": f"Visit {destination} Indoor Museum",

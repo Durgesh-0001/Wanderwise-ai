@@ -7,6 +7,7 @@ and `store_agent_log` to record the audit outcome.
 from ai_service.agents.base_agent import BaseAgent
 from ai_service.schemas.domain import WorkflowState, AgentResult
 from ai_service.mcp_server.client import mcp_client
+from ai_service.utils.context_helpers import extract_activities
 
 
 class CriticAgent(BaseAgent):
@@ -33,10 +34,19 @@ class CriticAgent(BaseAgent):
                 "Consider cheaper hotel or fewer paid activities."
             )
 
-        # ── Audit: Activity fatigue (>3 activities/day = overloaded) ─────
+        # ── Audit: Activity fatigue (>4 non-lunch activities/day = overloaded) ─────
         route_result = state.context.get("route_result") or {}
-        activities = route_result.get("activities", [])
-        if len(activities) > 3:
+        activities = extract_activities(route_result)
+        by_day = route_result.get("activitiesByDay")
+        if isinstance(by_day, dict) and by_day:
+            for day_key, day_items in by_day.items():
+                non_lunch = [a for a in day_items if not a.get("_isLunch")]
+                if len(non_lunch) > 4:
+                    warnings.append(
+                        f"Day {day_key} has {len(non_lunch)} activities scheduled — may cause fatigue. "
+                        "Consider spreading across multiple days."
+                    )
+        elif len(activities) > 3:
             warnings.append(
                 f"{len(activities)} activities scheduled in one day — may cause fatigue. "
                 "Consider spreading across multiple days."

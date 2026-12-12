@@ -59,10 +59,10 @@ def _detect_expense_intent(message: str) -> dict | None:
 
     amount = float(amount_match.group(1))
 
-    # Determine category
+    # Determine category using whole-word matches to avoid substring false positives
     category = "Miscellaneous"
     for keyword, cat in _CATEGORY_MAP.items():
-        if keyword in msg:
+        if re.search(rf"\b{re.escape(keyword)}\b", msg):
             category = cat
             break
 

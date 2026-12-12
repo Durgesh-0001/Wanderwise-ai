@@ -1,16 +1,14 @@
 from ai_service.workflows.base_workflow import BaseWorkflow
 from ai_service.agents.companion_agent import CompanionAgent
-from ai_service.agents.writer_agent import WriterAgent
 from ai_service.schemas.domain import WorkflowState
 
 class ChatWorkflow(BaseWorkflow):
     def __init__(self):
         super().__init__("ChatWorkflow")
-        # Keep stages strictly focused on dynamic companion agent and writer assembly
+        # Keep stages strictly focused on dynamic companion agent and response assembly
         self.stages = ["collect_context", "companion", "writer"]
         
         self.companion_agent = CompanionAgent()
-        self.writer_agent = WriterAgent()
 
     async def stage_collect_context(self, state: WorkflowState) -> WorkflowState:
         msg = state.context.get("message", "").lower()
@@ -23,8 +21,6 @@ class ChatWorkflow(BaseWorkflow):
         return state
 
     async def stage_writer(self, state: WorkflowState) -> WorkflowState:
-        await self.writer_agent.run(state)
-        
         reply_text = "I am here to guide your trip! Ask me about the weather, or request to skip/reschedule any activities."
         has_suggestion = False
         suggestion = None

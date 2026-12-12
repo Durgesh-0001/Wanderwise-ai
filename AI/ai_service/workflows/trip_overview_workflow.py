@@ -48,11 +48,20 @@ class TripOverviewWorkflow(BaseWorkflow):
             }
         ]
 
+        stay_suggestion = stay_details.get("staySuggestion", {})
+        stay_area = stay_suggestion.get("locationArea") or f"Central {state.tripDetails.destination}"
+        stay_options = stay_suggestion.get("options") or []
+        top_stay = stay_options[0]["name"] if stay_options else "central accommodations"
+        stay_pref = state.tripDetails.stayPreference or "Any"
+
         state.context["output"] = {
             "destination": state.tripDetails.destination,
-            "durationDays": 1,
-            "recommendedStayArea": stay_details.get("staySuggestion", {}).get("locationArea", "Connaught Place/Paharganj"),
-            "stayRationale": "Central location, highly connected via metro, and budget-friendly hostel options.",
-            "highLevelPlan": high_level_plan
+            "durationDays": len(high_level_plan),
+            "recommendedStayArea": stay_area,
+            "stayRationale": (
+                f"Recommended {stay_area} for {state.tripDetails.destination} "
+                f"(preference: {stay_pref}), anchored near {top_stay}."
+            ),
+            "highLevelPlan": high_level_plan,
         }
         return state

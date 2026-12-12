@@ -5,8 +5,10 @@ Ensures the MCP server is initialized once for all async tests that involve
 agents or workflows, since agents now call `mcp_client.call_tool()` which
 requires tools to be registered in the MCPServer registry.
 """
+import os
 import pytest
 import pytest_asyncio
+from ai_service.config.settings import settings
 from ai_service.mcp_server.server import mcp_server
 
 
@@ -20,6 +22,20 @@ def event_loop_policy():
 @pytest.fixture(scope="session")
 def anyio_backend():
     return "asyncio"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def use_mock_llm_provider():
+    """Keep test runs fast and deterministic by using MockProvider unless opted out."""
+    if os.environ.get("RUN_LIVE_LLM_TESTS") == "1":
+        yield
+        return
+    old_provider = settings.llm_provider
+    settings.llm_provider = "mock"
+    try:
+        yield
+    finally:
+        settings.llm_provider = old_provider
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True)

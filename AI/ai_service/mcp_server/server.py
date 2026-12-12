@@ -142,16 +142,42 @@ class MCPServer:
         from ai_service.mcp_server.tools.hotel_tool import find_hotels
         from ai_service.mcp_server.tools.places_tool import find_places
         from ai_service.mcp_server.tools.distance_tool import calculate_distance
-        from ai_service.mcp_server.tools.itinerary_tool import save_itinerary, update_itinerary
+        from ai_service.mcp_server.tools.itinerary_tools import save_itinerary, update_itinerary
         from ai_service.mcp_server.tools.notification_tool import create_notification
-        from ai_service.mcp_server.tools.agent_log_tool import store_agent_log
+        from ai_service.mcp_server.tools.agent_log_tools import store_agent_log
         from ai_service import expense_db
+        import datetime
 
-        async def add_expense_tool(*, trip_id: str, amount: float, category: str, subcategory: str = "", note: str = "") -> dict[str, Any]:
-            return expense_db.add_expense(trip_id=trip_id, date="today", amount=amount, category=category, subcategory=subcategory, note=note)
+        async def add_expense_tool(
+            *,
+            trip_id: str,
+            amount: float,
+            category: str,
+            date: str = "",
+            subcategory: str = "",
+            note: str = "",
+        ) -> dict[str, Any]:
+            expense_date = date or datetime.date.today().isoformat()
+            return expense_db.add_expense(
+                trip_id=trip_id,
+                date=expense_date,
+                amount=amount,
+                category=category,
+                subcategory=subcategory,
+                note=note,
+            )
 
-        async def summarize_expenses_tool(*, trip_id: str) -> dict[str, Any]:
-            return expense_db.get_expense_summary(trip_id=trip_id)
+        async def summarize_expenses_tool(
+            *,
+            trip_id: str,
+            planned_budget: float = 0.0,
+            activity_spent: float = 0.0,
+        ) -> dict[str, Any]:
+            return expense_db.get_expense_summary(
+                trip_id=trip_id,
+                planned_budget=planned_budget,
+                activity_spent=activity_spent,
+            )
 
         tools = {
             "check_weather":      check_weather,

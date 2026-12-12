@@ -163,8 +163,16 @@ async def _search_hotels_live(
     """
     
     try:
-        response = await llm_service.generate_response(prompt, json_format=True)
-        data = json.loads(response)
+        response = await llm_service.generate_response(prompt, structured_json=True)
+        cleaned_text = response.strip()
+        if cleaned_text.startswith("```"):
+            lines = cleaned_text.splitlines()
+            if lines and lines[0].startswith("```"):
+                lines = lines[1:]
+            if lines and lines[-1].startswith("```"):
+                lines = lines[:-1]
+            cleaned_text = "\n".join(lines).strip()
+        data = json.loads(cleaned_text)
         options = data.get("options", [])
         
         result_options = []

@@ -13,6 +13,7 @@ from ai_service.agents.base_agent import BaseAgent
 from ai_service.schemas.domain import WorkflowState, AgentResult
 from ai_service.mcp_server.client import mcp_client
 from ai_service.services.distance_service import distance_service
+from ai_service.utils.context_helpers import compute_trip_days, filter_avoided_places
 
 
 def _parse_time(value: str) -> datetime:
@@ -114,6 +115,7 @@ def _build_day_activities_dynamic(
     destination: str,
     travel_style: str = "Moderate",
     end_time_str: str = "08:00 PM",
+    start_coords: dict[str, float] | None = None,
 ) -> list[dict[str, Any]]:
     """
     Dynamically fill a day from 09:00 AM to end_time_str by packing as many
@@ -126,7 +128,15 @@ def _build_day_activities_dynamic(
     lunch_end_window = _parse_time("01:30 PM")
 
     current_time = day_start
-    current_coords: dict[str, float] = {"lat": 28.6139, "lng": 77.2090}  # hotel fallback
+    initial_coords = start_coords
+    if initial_coords is None:
+        for p in day_places:
+            p_lat = p.get("lat") if p.get("lat") is not None else p.get("latitude")
+            p_lng = p.get("lng") if p.get("lng") is not None else p.get("longitude")
+            if p_lat is not None and p_lng is not None:
+                initial_coords = {"lat": float(p_lat), "lng": float(p_lng)}
+                break
+    current_coords: dict[str, float] = dict(initial_coords or {"lat": 28.6139, "lng": 77.2090})
     activities: list[dict[str, Any]] = []
     lunch_inserted = False
 
@@ -285,7 +295,7 @@ def solve_itinerary_timeline(places, hotel_location, start_time="08:00 AM", end_
     days_output = []
 
     for day_num in sorted(grouped_by_day.keys()):
-        day_places = grouped_by_day[day_num]
+        day_places = [dict(p) for p in grouped_by_day[day_num]]
 
         # ── Coordinate sanity check ──────────────────────────────────────────
         # If every place has the same coordinates (fallback from tripController),
@@ -339,7 +349,13 @@ def solve_itinerary_timeline(places, hotel_location, start_time="08:00 AM", end_
 
         for place in ordered_places:
             # Duration of visit (at least 45 min)
-            duration = int(place.get("maxDuration") or place.get("minDuration") or 90)
+            duration = int(
+                place.get("maxDuration")
+                or place.get("minDuration")
+                or place.get("estimatedDuration")
+                or place.get("avg_duration_minutes")
+                or 90
+            )
             duration = max(duration, 45)
 
             # ── Lunch window ─────────────────────────────────────────────────
@@ -434,13 +450,7 @@ class RouteAgent(BaseAgent):
     async def _execute_logic(self, state: WorkflowState) -> tuple[str, str, dict | None]:
         trip = state.tripDetails
 
-        from datetime import datetime
-        try:
-            start_dt = datetime.strptime(trip.startDate.split("T")[0], "%Y-%m-%d")
-            end_dt = datetime.strptime(trip.endDate.split("T")[0], "%Y-%m-%d")
-            total_days = max((end_dt - start_dt).days + 1, 1)
-        except Exception:
-            total_days = 1
+        total_days, _ = compute_trip_days(trip.startDate, trip.endDate)
 
         # Read tripEndTime from trip details (default "08:00 PM")
         trip_end_time = getattr(trip, "tripEndTime", None) or "08:00 PM"
@@ -454,37 +464,13 @@ class RouteAgent(BaseAgent):
             "count": fetch_count,
         })
 
-        places = places_result.get("places", [])
-
-        # Distribute places across days evenly
-        places_per_day = max(1, len(places) // total_days) if places else 0
-        activities_by_day: dict[str, list[dict[str, Any]]] = {}
-
-        for day_idx in range(total_days):
-            day_num = day_idx + 1
-            day_start = day_idx * places_per_day
-            day_end_idx = day_start + places_per_day if day_idx < total_days - 1 else len(places)
-            day_places = places[day_start:day_end_idx]
-
-            if day_places:
-                day_activities = _build_day_activities_dynamic(
-                    day_places,
-                    destination=trip.destination,
-                    travel_style=trip.travelStyle or "Moderate",
-                    end_time_str=trip_end_time,
-                )
-            else:
-                day_activities = _build_fallback_day_activities(
-                    day_num,
-                    destination=trip.destination,
-                    travel_style=trip.travelStyle or "Moderate",
-                    end_time_str=trip_end_time,
-                )
-
-            activities_by_day[str(day_num)] = day_activities
+        raw_places = places_result.get("places", [])
+        places = filter_avoided_places(raw_places, getattr(trip, "placesToAvoid", None))
+        if not places and raw_places:
+            places = raw_places
 
         # Compute first-leg distance info via MCP
-        distance_info = {}
+        distance_info: dict[str, Any] = {}
         top_places = places[:2]
         if len(top_places) >= 2:
             dist_result = await mcp_client.call_tool("calculate_distance", {
@@ -499,12 +485,27 @@ class RouteAgent(BaseAgent):
                 "mode": dist_result.get("mode"),
             }
 
+        # Determine destination center from places that have real coordinates
+        coord_points = [
+            (float(p["latitude"]), float(p["longitude"]))
+            for p in places
+            if p.get("latitude") is not None and p.get("longitude") is not None
+        ]
+        places_center = (
+            {
+                "lat": sum(pt[0] for pt in coord_points) / len(coord_points),
+                "lng": sum(pt[1] for pt in coord_points) / len(coord_points),
+            }
+            if coord_points
+            else None
+        )
+
         # Prepare places with coordinates for route optimisation
         prepared_places = []
         for place in places:
             point = dict(place)
             if point.get("latitude") is None or point.get("longitude") is None:
-                point.update(_estimated_coordinates(f"{trip.destination}:{point['name']}"))
+                point.update(_estimated_coordinates(f"{trip.destination}:{point['name']}", center=places_center))
             else:
                 point.update({"lat": point["latitude"], "lng": point["longitude"]})
             prepared_places.append(point)
@@ -515,23 +516,25 @@ class RouteAgent(BaseAgent):
 
         route_alternatives = []
         for index, hotel in enumerate(hotels):
-            candidate = {**hotel, "coordinates": _estimated_coordinates(f"{trip.destination}:{hotel['name']}")}
+            hotel_coords = _estimated_coordinates(f"{trip.destination}:{hotel['name']}", center=places_center)
+            candidate = {**hotel, "coordinates": hotel_coords}
             ordered_places, total_distance_km = optimize_route(prepared_places, candidate)
 
             # Build per-day activity lists using the optimised ordering
             optimised_by_day: dict[str, list[dict[str, Any]]] = {}
-            per_day_count = max(1, len(ordered_places) // total_days)
+            per_day_count = max(1, len(ordered_places) // total_days) if ordered_places else 0
             for d_idx in range(total_days):
                 d_num = d_idx + 1
                 d_start = d_idx * per_day_count
                 d_end = d_start + per_day_count if d_idx < total_days - 1 else len(ordered_places)
-                d_places = ordered_places[d_start:d_end]
+                d_places = ordered_places[d_start:d_end] if ordered_places else []
                 if d_places:
                     optimised_by_day[str(d_num)] = _build_day_activities_dynamic(
                         d_places,
                         destination=trip.destination,
                         travel_style=trip.travelStyle or "Moderate",
                         end_time_str=trip_end_time,
+                        start_coords=hotel_coords,
                     )
                 else:
                     optimised_by_day[str(d_num)] = _build_fallback_day_activities(
@@ -552,7 +555,11 @@ class RouteAgent(BaseAgent):
         # Use first route alternative as the default
         selected = route_alternatives[0]
         activities_by_day = selected["activitiesByDay"]
-        distance_info = {"totalDistanceKm": selected["estimatedDistanceKm"], "algorithm": "nearest-neighbour + 2-opt"}
+        distance_info = {
+            **distance_info,
+            "totalDistanceKm": selected["estimatedDistanceKm"],
+            "algorithm": "nearest-neighbour + 2-opt",
+        }
 
         reasoning = (
             f"Queried MCP find_places for '{trip.destination}' attractions (fetched {fetch_count}, got {len(places)}). "

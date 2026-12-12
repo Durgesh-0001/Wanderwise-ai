@@ -106,6 +106,9 @@ class GeminiProvider(BaseProvider):
         if system_instruction:
             gen_config_kwargs["system_instruction"] = system_instruction
 
+        if kwargs.get("structured_json"):
+            gen_config_kwargs["response_mime_type"] = "application/json"
+
         # Forward caller-supplied generation params (temperature, top_p, …)
         allowed_passthrough = {
             "temperature",

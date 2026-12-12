@@ -54,20 +54,25 @@ class ImageService:
             logger.warning(f"Wikipedia REST API lookup failed for '{clean_query}': {e}")
 
         # ── 2. Pexels API ──────────────────────────────────────────────────────
-        pexels_key = os.getenv("PEXELS_API_KEY", "WrSsfxXTP2bzx3nartEgbBMBfIfkkiI2vct2NYu1SiKm8ZMkTJGC7JUV")
-        try:
-            async with httpx.AsyncClient(timeout=5.0) as client:
-                search_url = f"https://api.pexels.com/v1/search?query={urllib.parse.quote(clean_query)}&per_page=3"
-                px_headers = {"Authorization": pexels_key}
-                response = await client.get(search_url, headers=px_headers)
-                if response.status_code == 200:
-                    photos = response.json().get("photos", [])
-                    if photos:
-                        img_url = photos[0]["src"]["landscape"]
-                        logger.info(f"Found Pexels cover image for '{clean_query}': {img_url}")
-                        return img_url
-        except Exception as e:
-            logger.warning(f"Pexels API search failed: {e}")
+        from ai_service.config.settings import settings
+        pexels_key = (
+            getattr(settings, "pexels_api_key", "")
+            or os.getenv("PEXELS_API_KEY", "")
+        ).strip()
+        if pexels_key:
+            try:
+                async with httpx.AsyncClient(timeout=5.0) as client:
+                    search_url = f"https://api.pexels.com/v1/search?query={urllib.parse.quote(clean_query)}&per_page=3"
+                    px_headers = {"Authorization": pexels_key}
+                    response = await client.get(search_url, headers=px_headers)
+                    if response.status_code == 200:
+                        photos = response.json().get("photos", [])
+                        if photos:
+                            img_url = photos[0]["src"]["landscape"]
+                            logger.info(f"Found Pexels cover image for '{clean_query}': {img_url}")
+                            return img_url
+            except Exception as e:
+                logger.warning(f"Pexels API search failed: {e}")
 
         return fallback_url
 

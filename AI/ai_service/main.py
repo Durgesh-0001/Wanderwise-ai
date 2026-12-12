@@ -180,7 +180,7 @@ async def get_mcp_logs(trip_id: Optional[str] = None):
     """Returns stored agent decision logs, optionally filtered by trip_id."""
     if not settings.mcp_enabled:
         raise HTTPException(status_code=503, detail="MCP server is disabled.")
-    from ai_service.mcp_server.tools.agent_log_tool import get_agent_logs
+    from ai_service.mcp_server.tools.agent_log_tools import get_agent_logs
     logs = get_agent_logs(trip_id)
     return APIResponse(
         success=True,
@@ -290,15 +290,24 @@ async def schedule_trip(payload: ScheduleTripRequest):
     return APIResponse(success=True, message="Trip schedule generated.", data=result)
 
 
+class ExpenseCreateRequest(BaseModel):
+    trip_id: str
+    date: Optional[str] = None
+    amount: float = Field(..., ge=0)
+    category: str = "General"
+    subcategory: str = ""
+    note: str = ""
+
+
 @app.post("/api/v1/ai/expenses/add", response_model=APIResponse[dict])
-async def add_expense(payload: dict[str, Any]):
+async def add_expense(payload: ExpenseCreateRequest):
     result = expense_db.add_expense(
-        trip_id=payload.get("trip_id", ""),
-        date=payload.get("date", datetime.date.today().isoformat()),
-        amount=payload.get("amount", 0),
-        category=payload.get("category", "General"),
-        subcategory=payload.get("subcategory", ""),
-        note=payload.get("note", ""),
+        trip_id=payload.trip_id,
+        date=payload.date or datetime.date.today().isoformat(),
+        amount=payload.amount,
+        category=payload.category,
+        subcategory=payload.subcategory,
+        note=payload.note,
     )
     return APIResponse(success=True, message="Expense logged.", data=result)
 

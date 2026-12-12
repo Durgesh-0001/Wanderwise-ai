@@ -3,9 +3,11 @@ PlannerAgent — refactored for Phase 7.
 Queries the MCP server's `find_places` tool to build the high-level trip structure,
 then calls `save_itinerary` to persist the plan and `store_agent_log` for audit.
 """
+from datetime import timedelta
 from ai_service.agents.base_agent import BaseAgent
 from ai_service.schemas.domain import WorkflowState, AgentResult
 from ai_service.mcp_server.client import mcp_client
+from ai_service.utils.context_helpers import compute_trip_days, filter_avoided_places
 
 
 class PlannerAgent(BaseAgent):
@@ -21,14 +23,8 @@ class PlannerAgent(BaseAgent):
     async def _execute_logic(self, state: WorkflowState) -> tuple[str, str, dict | None]:
         trip = state.tripDetails
 
-        # Compute number of days
-        from datetime import datetime
-        try:
-            start = datetime.fromisoformat(trip.startDate)
-            end = datetime.fromisoformat(trip.endDate)
-            total_days = max((end - start).days, 1)
-        except ValueError:
-            total_days = 1
+        # Compute inclusive number of days
+        total_days, start_dt = compute_trip_days(trip.startDate, trip.endDate)
 
         # ── MCP Tool Call: find_places (attractions) for day summaries ────
         places_result = await mcp_client.call_tool("find_places", {
@@ -36,16 +32,20 @@ class PlannerAgent(BaseAgent):
             "category": "attraction",
             "interests": trip.interests,
         })
-        places = places_result.get("places", [])
+        raw_places = places_result.get("places", [])
+        places = filter_avoided_places(raw_places, getattr(trip, "placesToAvoid", None))
+        if not places and raw_places:
+            places = raw_places
 
         # Build one high-level day plan per day
         high_level_plan = []
         for day_num in range(1, total_days + 1):
             # Pick a different attraction per day (cycle if fewer places than days)
             primary_place = places[(day_num - 1) % len(places)] if places else None
+            day_date = (start_dt + timedelta(days=day_num - 1)).strftime("%Y-%m-%d")
             high_level_plan.append({
                 "dayNumber": day_num,
-                "date": trip.startDate,  # Simplified; full date math done in WriterAgent
+                "date": day_date,
                 "summary": (
                     f"Day {day_num}: {primary_place['name'] if primary_place else 'Explore'} "
                     f"& highlights of {trip.destination}"

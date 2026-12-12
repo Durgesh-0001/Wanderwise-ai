@@ -6,6 +6,7 @@ then calls `save_itinerary` (with budget metadata) and `store_agent_log` via MCP
 from ai_service.agents.base_agent import BaseAgent
 from ai_service.schemas.domain import WorkflowState, AgentResult
 from ai_service.mcp_server.client import mcp_client
+from ai_service.utils.context_helpers import extract_activities, extract_food_suggestions
 
 
 class BudgetAgent(BaseAgent):
@@ -30,7 +31,7 @@ class BudgetAgent(BaseAgent):
 
         # Extract activity costs from RouteAgent output
         route_result = state.context.get("route_result") or {}
-        activities = route_result.get("activities", [])
+        activities = extract_activities(route_result)
         activities_cost = sum(act.get("cost", 0) for act in activities)
 
         # Extract transport cost from route summary
@@ -39,7 +40,7 @@ class BudgetAgent(BaseAgent):
 
         # Extract food cost estimate from FoodAgent output
         food_result = state.context.get("food_result") or {}
-        food_suggestions = food_result.get("foodSuggestions", [])
+        food_suggestions = extract_food_suggestions(food_result)
         food_cost = sum(f.get("averagePrice", 300) for f in food_suggestions) * trip.travelers
 
         total = round(stay_cost + activities_cost + transport_cost + food_cost, 2)

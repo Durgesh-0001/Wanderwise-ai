@@ -7,6 +7,7 @@ and calls `store_agent_log` to record the completion.
 from ai_service.agents.base_agent import BaseAgent
 from ai_service.schemas.domain import WorkflowState, AgentResult
 from ai_service.mcp_server.client import mcp_client
+from ai_service.utils.context_helpers import extract_activities, extract_food_suggestions
 
 
 class WriterAgent(BaseAgent):
@@ -28,21 +29,21 @@ class WriterAgent(BaseAgent):
         food_details   = state.context.get("food_result")   or {}
         budget_details = state.context.get("budget_result") or {}
 
-        activities = route_details.get("activities", [{
+        activities = extract_activities(route_details) or [{
             "title": f"Explore {trip.destination}",
             "timeSlot": "Morning",
             "time": "09:00 AM",
             "location": trip.destination,
             "cost": 0,
             "estimatedDuration": 60,
-        }])
+        }]
 
-        food_suggestions = food_details.get("foodSuggestions", [{
+        food_suggestions = extract_food_suggestions(food_details) or [{
             "mealType": "Lunch",
             "restaurantName": "Local Eatery",
             "cuisineType": "Local",
             "averagePrice": 250,
-        }])
+        }]
 
         stay_suggestion = stay_details.get("staySuggestion", {
             "locationArea": trip.destination,
